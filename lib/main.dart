@@ -291,8 +291,12 @@ filteredMatches.sort((a, b) {
 int topProbability = 0;
 
 for (var match in apiMatches) {
-  final homeGoals = match["goals"]["home"] ?? 0;
-  final awayGoals = match["goals"]["away"] ?? 0;
+
+  final homeGoals =
+      int.tryParse(match["goals"]["home"]?.toString() ?? "0") ?? 0;
+
+  final awayGoals =
+      int.tryParse(match["goals"]["away"]?.toString() ?? "0") ?? 0;
 
   int currentProb = 50;
 
@@ -748,10 +752,16 @@ Map<String, int> calculateProbabilities() {
   final status = widget.match["fixture"]["status"]["short"];
 
   final int homeGoals =
-      (widget.match["goals"]["home"] ?? 0).toInt();
+    int.tryParse(
+      widget.match["goals"]["home"]?.toString() ?? "0",
+    ) ??
+    0;
 
-  final int awayGoals =
-      (widget.match["goals"]["away"] ?? 0).toInt();
+final int awayGoals =
+    int.tryParse(
+      widget.match["goals"]["away"]?.toString() ?? "0",
+    ) ??
+    0;
 
 if (status == "NS") {
 
@@ -1294,20 +1304,19 @@ Center(
   ),
 ),
 
-if (widget.match["fixture"]["status"]["elapsed"] != null)
-  Padding(
-    padding: const EdgeInsets.only(top: 6),
-    child: Center(
-      child: Text(
-        "${widget.match["fixture"]["status"]["elapsed"]}'",
-        style: const TextStyle(
-          fontSize: 20,
-          color: Colors.redAccent,
-          fontWeight: FontWeight.bold,
-        ),
+Padding(
+  padding: const EdgeInsets.only(top: 6),
+  child: Center(
+    child: Text(
+      widget.match["fixture"]["status"]["short"] ?? "",
+      style: const TextStyle(
+        fontSize: 20,
+        color: Colors.redAccent,
+        fontWeight: FontWeight.bold,
       ),
     ),
   ),
+),
 
     const SizedBox(height: 10),
 
@@ -1627,11 +1636,11 @@ Container(
   ),
 ),
 
-            if (["1H", "HT", "2H"].contains(
+            if (["1H", "HT", "2H", "FT", "NS"].contains(
   widget.match["fixture"]["status"]["short"],
 ))
   Text(
-    "${widget.match["fixture"]["status"]["elapsed"]}'",
+    widget.match["fixture"]["status"]["short"],
     style: const TextStyle(
       fontSize: 12,
       color: Colors.red,
