@@ -5,44 +5,49 @@ import 'package:flutter/foundation.dart';
 class ApiService {
 
   static const String baseUrl =
-  "http://localhost:3000";
+    "https://winprob-backend-node.onrender.com";
+
+  static String getLogo(String? url, [int? teamId]) {
+  if (url == null || url.isEmpty) {
+    return "";
+  }
+
+  if (teamId != null) {
+    return "$baseUrl/logo?teamId=$teamId&url=${Uri.encodeComponent(url)}";
+  }
+
+  return "$baseUrl/logo?url=${Uri.encodeComponent(url)}";
+}
 
   static Future<List<dynamic>> getMatches() async {
-    try {
-      final response = await http.get(
-        Uri.parse("$baseUrl/matches"),
-      );
-
-      debugPrint("STATUS CODE: ${response.statusCode}");
-      debugPrint("BODY: ${response.body}");
-
-      final data = jsonDecode(response.body);
-
-      if (data is List) {
-        return data;
-      }
-
-      return [];
-
-    } catch (e) {
-      debugPrint("ERROR API: $e");
-      return [];
-    }
-  }
-
-  static Future<List<dynamic>> getTeamForm(int teamId) async {
+  try {
 
     final response = await http.get(
-      Uri.parse("$baseUrl/team-form/$teamId"),
+      Uri.parse("$baseUrl/matches"),
     );
 
-    if (response.statusCode == 200) {
-      return jsonDecode(response.body);
+    debugPrint("STATUS CODE: ${response.statusCode}");
+    debugPrint("BODY: ${response.body}");
+
+    final data = jsonDecode(response.body);
+
+    if (data is List) {
+
+      debugPrint("PARTIDOS RECIBIDOS: ${data.length}");
+
+      if (data.isNotEmpty) {
+        debugPrint("========== PRIMER PARTIDO ==========");
+        debugPrint(data.first.toString());
+      }
+
+      return data;
     }
 
-    throw Exception(
-      "Error obteniendo forma del equipo",
-    );
-  }
+    return [];
 
+  } catch (e) {
+    debugPrint("ERROR API: $e");
+    return [];
+  }
+}
 }
