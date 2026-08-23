@@ -30,14 +30,15 @@ class HomePage extends StatefulWidget {
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends State<HomePage> with SingleTickerProviderStateMixin {
   String selectedLeague = "Todas";
 
   String selectedFilter = "Hoy";
 
   String searchQuery = "";
+  bool showSearch = false;
 
-final List<String> filters = ["En vivo", "Hoy", "Próximos"];
+final List<String> filters = ["Anteriores", "Hoy", "Mañana", "Próximos"];
 
   final Map<String, String> teamLogos = {
     "Barcelona": "barcelona.png",
@@ -93,10 +94,16 @@ Set<String> favoriteTeams = {};
 int visibleMatches = 8;
 
 Timer? refreshTimer;
+late final AnimationController logoController;
 
 @override
 void initState() {
   super.initState();
+
+  logoController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  )..repeat();
 
   loadFavorites();
 
@@ -115,6 +122,7 @@ refreshTimer = Timer.periodic(
 @override
 void dispose() {
   refreshTimer?.cancel();
+  logoController.dispose();
   super.dispose();
 }
 
@@ -226,17 +234,30 @@ Widget build(BuildContext context) {
 
 final lowerSearch = searchQuery.toLowerCase();
 
+final now = DateTime.now();
+final today = DateTime(now.year, now.month, now.day);
+final tomorrow = today.add(const Duration(days: 1));
+final dayAfterTomorrow = today.add(const Duration(days: 2));
+
 final filteredMatches = apiMatches.where((match) {
   final dateString = match["fixture"]?["date"];
   if (dateString == null) return false;
 
-  // final now = DateTime.now();
+  final matchDate = DateTime.parse(dateString).toLocal();
+  final matchDay = DateTime(matchDate.year, matchDate.month, matchDate.day);
 
-// final matchDate = DateTime.parse(dateString);
+  bool passesFilter;
 
-// final status = match["fixture"]["status"]["short"];
-
-  bool passesFilter = true;
+  if (selectedFilter == "Anteriores") {
+    passesFilter = matchDay.isBefore(today);
+  } else if (selectedFilter == "Hoy") {
+    passesFilter = matchDay.isAtSameMomentAs(today);
+  } else if (selectedFilter == "Mañana") {
+    passesFilter = matchDay.isAtSameMomentAs(tomorrow);
+  } else {
+    // Próximos: de pasado mañana en adelante
+    passesFilter = !matchDay.isBefore(dayAfterTomorrow);
+  }
 
   final homeTeam =
       match["teams"]["home"]["name"].toString().toLowerCase();
@@ -327,54 +348,61 @@ for (var match in apiMatches) {
   }
 }
 
+//ANIMACION DE LA PANTALLA DE CARGA INICIAL\\
+
 if (isLoading) {
   return Scaffold(
-    backgroundColor: Color(0xFF0D0F14),
+    backgroundColor: const Color(0xFF0D0F14),
     body: Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
 
-          Container(
-  padding: const EdgeInsets.all(20),
-  decoration: BoxDecoration(
-    shape: BoxShape.circle,
-    gradient: const LinearGradient(
-      colors: [
-        Colors.greenAccent,
-        Color(0xFF00C853),
-      ],
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.greenAccent.withValues(alpha: 0.35),
-        blurRadius: 25,
-        spreadRadius: 3,
-      ),
-    ],
-  ),
-  child: const Icon(
-    Icons.sports_soccer,
-    size: 55,
-    color: Colors.black,
-  ),
-),
+                              AnimatedBuilder(
+            animation: logoController,
+            builder: (context, child) {
+              return Transform.rotate(
+                angle: logoController.value * 2 * 3.1416,
+                child: child,
+              );
+            },
+            child: Image.asset(
+              "assets/icons/ball.png",
+              width: 130,
+              height: 130,
+            ),
+          ),
 
-          SizedBox(height: 20),
+          const SizedBox(height: 20),
 
-          Text(
-  "WINPROB",
-  style: TextStyle(
-    fontSize: 42,
-    fontWeight: FontWeight.w900,
-    letterSpacing: 4,
-    color: Colors.white,
-  ),
-),
+          RichText(
+            text: const TextSpan(
+              children: [
+                TextSpan(
+                  text: "WIN",
+                  style: TextStyle(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 3,
+                    color: Colors.white,
+                  ),
+                ),
+                TextSpan(
+                  text: "PROB",
+                  style: TextStyle(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 3,
+                    color: Color.fromARGB(255, 25, 46, 38),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
-          SizedBox(height: 10),
+          const SizedBox(height: 10),
 
-          Text(
+          const Text(
             "Predicciones Inteligentes",
             style: TextStyle(
               fontSize: 16,
@@ -382,7 +410,7 @@ if (isLoading) {
             ),
           ),
 
-          Text(
+          const Text(
             "de Fútbol en Vivo",
             style: TextStyle(
               fontSize: 16,
@@ -390,13 +418,9 @@ if (isLoading) {
             ),
           ),
 
-          SizedBox(height: 35),
+          const SizedBox(height: 35),
 
-          CircularProgressIndicator(),
-
-          SizedBox(height: 15),
-
-          Text(
+          const Text(
               "Analizando partidos en tiempo real...",
             style: TextStyle(
               color: Colors.white54,
@@ -410,7 +434,7 @@ if (isLoading) {
 
     return Scaffold(
       appBar: PreferredSize(
-  preferredSize: const Size.fromHeight(200),
+  preferredSize: const Size.fromHeight(90),
   child: Container(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
@@ -431,127 +455,98 @@ if (isLoading) {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
 
-            Row(
+
+// CAMBIO DEL NOMBRE PRINCIPAL\\
+
+                        Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [ 
-                Expanded(
-  child: Column(
-    crossAxisAlignment: CrossAxisAlignment.center,
-  children: [
-
-    Center(
-  child: Column(
-    children: [
-
-      Container(
-        padding: EdgeInsets.all(
-  MediaQuery.of(context).size.width < 500
-      ? 6
-      : 10,
-),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              Colors.greenAccent,
-              Color(0xFF00C853),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Icon(
-          Icons.sports_soccer,
-          color: Colors.black,
-          size: 24,
-        ),
-      ),
-
-      const SizedBox(height: 4),
-
-      const Text(
-        "WINPROB",
-        style: TextStyle(
-          fontSize: 26,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 2,
-          color: Colors.white,
-        ),
-      ),
-
-      const SizedBox(height: 4),
-
-      const Text(
-        "AI Football Predictions",
-        style: TextStyle(
-          fontSize: 12,
-          color: Colors.white70,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-
-    ],
-  ),
-),
-    Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 1,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.greenAccent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        "${apiMatches.length} partidos hoy",
-        style: TextStyle(
-          color: Colors.greenAccent,
-          fontSize:
-    MediaQuery.of(context).size.width < 500
-        ? 9
-        : 11,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    ),
-
-  ],
-),
-),
-
-Container(
-  padding: const EdgeInsets.all(8),
-  decoration: BoxDecoration(
-    color: Colors.white.withValues(alpha: 0.08),
-    borderRadius: BorderRadius.circular(12),
-  ),
-  child: const Icon(
-    Icons.notifications_none,
-    color: Colors.white,
-  ),
-),              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            Container(
-              height: 40,
-              decoration: BoxDecoration(
-                color: const Color(0xFF1C2230),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: TextField(
-                onChanged: (value) {
-                  setState(() {
-                    searchQuery = value.toLowerCase();
-                  });
-                },
-                style: const TextStyle(color: Colors.white),
-                decoration: const InputDecoration(
-                  hintText: "Buscar equipo o liga...",
-                  hintStyle: TextStyle(color: Colors.white38),
-                  prefixIcon: Icon(Icons.search, color: Colors.white38),
-                  border: InputBorder.none,
+              children: [
+                Row(
+                  children: [
+                     Container(
+                      padding: EdgeInsets.all(
+                        MediaQuery.of(context).size.width < 500 ? 4 : 6,
+                      ),
+                      child: Image.asset(
+                        "assets/icons/ball.png",
+                        width: MediaQuery.of(context).size.width < 500 ? 36 : 42,
+                        height: MediaQuery.of(context).size.width < 500 ? 36 : 42,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        RichText(
+                          text: const TextSpan(
+                            children: [
+                              TextSpan(
+                                text: "WIN",
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              TextSpan(
+                                text: "PROB",
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                  color: Color(0xFF34D399),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          "Pronósticos con IA · ${apiMatches.length} partidos hoy",
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () {
+                        showFavorites();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.star_border,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.notifications_none,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
 
           ],
@@ -568,91 +563,91 @@ Container(
 ),
         children: [
           
-          // 🔥 CHIPS DE LIGAS
+                    // 🔥 PESTAÑAS DE TIEMPO + BÚSQUEDA
  const SizedBox(height: 12),
-SingleChildScrollView(
-  scrollDirection: Axis.horizontal,
-  child: Row(
+Row(
   children: [
+    ...filters.map((filter) {
+      final isSelected = selectedFilter == filter;
 
-    GestureDetector(
-      onTap: () {
-        showFavorites();
-      },
-      child: Container(
-        margin: const EdgeInsets.only(right: 8),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 8,
-        ),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1C2230),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.amber.withValues(alpha: 0.4),
-          ),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.star,
-              color: Colors.amber,
-              size: 16,
+      return Expanded(
+        child: GestureDetector(
+          onTap: () {
+            setState(() {
+              selectedFilter = filter;
+            });
+          },
+          child: Container(
+            margin: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFFFF6B4A)
+                  : const Color(0xFF1C2230),
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(width: 6),
-            Text(
-              "${favoriteTeams.length}",
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
+            child: Text(
+              filter,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isSelected
+                    ? const Color(0xFF4A1B0C)
+                    : Colors.white70,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
               ),
             ),
-          ],
+          ),
+        ),
+      );
+    }),
+    GestureDetector(
+      onTap: () {
+        setState(() {
+          showSearch = !showSearch;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(9),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C2230),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Icon(
+          Icons.search,
+          color: Colors.white70,
+          size: 18,
         ),
       ),
     ),
-
-    ...leagues.map((league) {
-      final isSelected = selectedLeague == league;
-
-      return GestureDetector(
-        onTap: () {
-          setState(() {
-            selectedLeague = league;
-          });
-        },
-  child: Container(
-  margin: const EdgeInsets.only(right: 8),
-  padding: const EdgeInsets.symmetric(
-    horizontal: 14,
-    vertical: 8,
-  ),
-  decoration: BoxDecoration(
-    color: isSelected
-        ? const Color(0xFF2ECC71)
-        : const Color(0xFF1C2230),
-    borderRadius: BorderRadius.circular(20),
-    border: Border.all(
-      color: isSelected
-          ? Colors.greenAccent
-          : Colors.white10,
-    ),
-  ),
-  child: Text(
-    league,
-    style: TextStyle(
-      color: isSelected
-          ? Colors.black
-          : Colors.white70,
-      fontWeight: FontWeight.w600,
-    ),
-  ),
+  ],
 ),
-);
-}),
+
+if (showSearch) ...[
+  const SizedBox(height: 10),
+  Container(
+    height: 40,
+    decoration: BoxDecoration(
+      color: const Color(0xFF1C2230),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: TextField(
+      autofocus: true,
+      onChanged: (value) {
+        setState(() {
+          searchQuery = value.toLowerCase();
+        });
+      },
+      style: const TextStyle(color: Colors.white),
+      decoration: const InputDecoration(
+        hintText: "Buscar equipo o liga...",
+        hintStyle: TextStyle(color: Colors.white38),
+        prefixIcon: Icon(Icons.search, color: Colors.white38),
+        border: InputBorder.none,
+      ),
+    ),
+  ),
 ],
-),
-),
 
 const SizedBox(height: 16),
 
@@ -739,16 +734,32 @@ Future<void> saveFavorite() async {
 }
 
 Future<void> loadTeamStats() async {
-
   debugPrint("######## LOAD TEAM STATS ########");
 
-  debugPrint(widget.match["stats"].toString());
+  final homeTeamId =
+      int.tryParse(
+        widget.match["teams"]["home"]["id"].toString(),
+      );
 
-  homeStats = widget.match["stats"]?["home"];
+  final awayTeamId =
+      int.tryParse(
+        widget.match["teams"]["away"]["id"].toString(),
+      );
 
-  awayStats = widget.match["stats"]?["away"];
+  debugPrint("🏠 HOME TEAM ID: $homeTeamId");
+  debugPrint("✈️ AWAY TEAM ID: $awayTeamId");
 
-  headToHead = widget.match["headToHead"];
+  if (homeTeamId == null || awayTeamId == null) {
+    return;
+  }
+
+  final results = await Future.wait([
+    ApiService.getTeamStats(homeTeamId),
+    ApiService.getTeamStats(awayTeamId),
+  ]);
+
+  homeStats = results[0];
+  awayStats = results[1];
 
   debugPrint("HOME STATS:");
   debugPrint(homeStats.toString());
@@ -756,7 +767,9 @@ Future<void> loadTeamStats() async {
   debugPrint("AWAY STATS:");
   debugPrint(awayStats.toString());
 
-  setState(() {});
+  if (mounted) {
+    setState(() {});
+  }
 }
 
 
@@ -804,6 +817,73 @@ double awayAttack = 0;
 
 double homeDefense = 0;
 double awayDefense = 0;
+
+if (homeStats != null) {
+  final homeSplit = homeStats!["home"];
+
+  homeAttack = double.tryParse(
+        (homeSplit != null && homeSplit["matches"] > 0
+                ? homeSplit["avgGoalsFor"]
+                : homeStats!["avgGoalsFor"])
+            .toString(),
+      ) ??
+      1.0;
+
+  homeDefense = 3 -
+      (double.tryParse(
+            (homeSplit != null && homeSplit["matches"] > 0
+                    ? homeSplit["avgGoalsAgainst"]
+                    : homeStats!["avgGoalsAgainst"])
+                .toString(),
+          ) ??
+          1.0);
+
+  homeForm = (((int.tryParse(
+                    homeStats!["wins"].toString(),
+                  ) ??
+                  0) *
+              3) +
+          (int.tryParse(
+                homeStats!["draws"].toString(),
+              ) ??
+              0))
+      .toDouble();
+}
+
+if (awayStats != null) {
+  final awaySplit = awayStats!["away"];
+
+  awayAttack = double.tryParse(
+        (awaySplit != null && awaySplit["matches"] > 0
+                ? awaySplit["avgGoalsFor"]
+                : awayStats!["avgGoalsFor"])
+            .toString(),
+      ) ??
+      1.0;
+
+  awayDefense = 3 -
+      (double.tryParse(
+            (awaySplit != null && awaySplit["matches"] > 0
+                    ? awaySplit["avgGoalsAgainst"]
+                    : awayStats!["avgGoalsAgainst"])
+                .toString(),
+          ) ??
+          1.0);
+
+  awayForm = (((int.tryParse(
+                    awayStats!["wins"].toString(),
+                  ) ??
+                  0) *
+              3) +
+          (int.tryParse(
+                awayStats!["draws"].toString(),
+              ) ??
+              0))
+      .toDouble();
+}
+// ========================================
+// EQUIPOS
+// ========================================
 
   final eliteTeams = [
   "real madrid",
@@ -945,50 +1025,6 @@ debugPrint(awayStats.toString());
 debugPrint("MATCH STATS:");
 debugPrint(widget.match["stats"].toString());
 
-if (homeStats != null && awayStats != null) {
-
-  homeForm =
-      (homeStats!["wins"] * 3 +
-      homeStats!["draws"]).toDouble();
-
-  awayForm =
-      (awayStats!["wins"] * 3 +
-      awayStats!["draws"]).toDouble();
-
-  homeAttack =
-    double.tryParse(
-      homeStats!["goalsForAverage"].toString(),
-    ) ?? 1.0;
-
-awayAttack =
-    double.tryParse(
-      awayStats!["goalsForAverage"].toString(),
-    ) ?? 1.0;
-
-homeDefense =
-    3 -
-    (double.tryParse(
-      homeStats!["goalsAgainstAverage"].toString(),
-    ) ?? 1.0);
-
-awayDefense =
-    3 -
-    (double.tryParse(
-      awayStats!["goalsAgainstAverage"].toString(),
-    ) ?? 1.0);
-
-} else {
-
-  homeForm = 5;
-  awayForm = 5;
-
-  homeAttack = 1;
-  awayAttack = 1;
-
-  homeDefense = 1;
-  awayDefense = 1;
-
-}
 
 // La forma reciente influye, pero no domina
 
@@ -1062,18 +1098,77 @@ if (headToHead != null) {
 
 }
 
+// ==========================================
+// PESO SEGÚN CANTIDAD DE PARTIDOS DISPONIBLES
+// ==========================================
+
+final int homeMatches =
+    int.tryParse(
+      homeStats?["matches"]?.toString() ?? "0",
+    ) ??
+    0;
+
+final int awayMatches =
+    int.tryParse(
+      awayStats?["matches"]?.toString() ?? "0",
+    ) ??
+    0;
+
+// Máximo peso cuando tenemos 5 o más partidos
+final double homeReliability =
+    (homeMatches / 5).clamp(0.0, 1.0).toDouble();
+
+final double awayReliability =
+    (awayMatches / 5).clamp(0.0, 1.0).toDouble();
+
+// Promedio neutral utilizado cuando hay pocos datos
+const double neutralGoals = 1.30;
+
+// Ataque ajustado según cantidad de partidos
+final double adjustedHomeAttack =
+    neutralGoals +
+    (homeAttack - neutralGoals) * homeReliability;
+
+final double adjustedAwayAttack =
+    neutralGoals +
+    (awayAttack - neutralGoals) * awayReliability;
+
+// Defensa ajustada según cantidad de partidos
+final double homeGoalsAgainst =
+    3 - homeDefense;
+
+final double awayGoalsAgainst =
+    3 - awayDefense;
+
+final double adjustedHomeGoalsAgainst =
+    neutralGoals +
+    (homeGoalsAgainst - neutralGoals) *
+        homeReliability;
+
+final double adjustedAwayGoalsAgainst =
+    neutralGoals +
+    (awayGoalsAgainst - neutralGoals) *
+        awayReliability;
+
+debugPrint(
+  "📊 CONFIABILIDAD STATS HOME: ${(homeReliability * 100).toStringAsFixed(0)}%",
+);
+
+debugPrint(
+  "📊 CONFIABILIDAD STATS AWAY: ${(awayReliability * 100).toStringAsFixed(0)}%",
+);
 
 double expectedHomeGoals =
-    (homeAttack * 0.70) +
+    (adjustedHomeAttack * 0.70) +
     (homeForm * 0.12) +
     (homeStrength / 110) -
-    (awayDefense * 0.25);
+    (adjustedAwayGoalsAgainst * 0.25);
 
 double expectedAwayGoals =
-    (awayAttack * 0.70) +
+    (adjustedAwayAttack * 0.70) +
     (awayForm * 0.12) +
     (awayStrength / 130) -
-    (homeDefense * 0.25);
+    (adjustedHomeGoalsAgainst * 0.25);
 
 // Evitar valores negativos
 
@@ -1112,6 +1207,30 @@ int predictedHomeGoals =
 
 int predictedAwayGoals =
     convertXGToGoals(expectedAwayGoals);
+
+ // ==========================================
+// LIMITAR PREDICCIÓN SEGÚN DATOS DISPONIBLES
+// ==========================================
+
+if (homeMatches < 3 || awayMatches < 3) {
+  if (predictedHomeGoals > 2) {
+    predictedHomeGoals = 2;
+  }
+
+  if (predictedAwayGoals > 2) {
+    predictedAwayGoals = 2;
+  }
+}
+
+if (homeMatches < 2 || awayMatches < 2) {
+  if (predictedHomeGoals > 1) {
+    predictedHomeGoals = 1;
+  }
+
+  if (predictedAwayGoals > 1) {
+    predictedAwayGoals = 1;
+  }
+}   
 
 // Reducir goles cuando ambos ataques son bajos
 
@@ -1385,11 +1504,15 @@ away -= goalDiff * impact;
     return const Color(0xFFE74C3C);
   }
 
-void showTeamDetails(dynamic team) {
+Future<void> showTeamDetails(dynamic team) async {
 
 final leagueName =
     widget.match["league"]["name"];
-  
+
+final lastMatches = await ApiService.getTeamLastMatches(team["name"]);
+
+if (!mounted) return;
+
   showDialog(
     context: context,
     builder: (context) {
@@ -1530,28 +1653,111 @@ Row(
     Text("Próximamente"),
   ],
 ),
-
-SizedBox(
-  height:
-      MediaQuery.of(context).size.width < 500
-          ? 8
-          : 12,
-),
-
-Row(
-  mainAxisAlignment:
-      MainAxisAlignment.spaceBetween,
-  children: const [
-    Text("⚽ Últimos 5"),
-    Text("Próximamente"),
-  ],
-),
     ],
   ),
-),    
+),
+
+const SizedBox(height: 14),
+
+if (lastMatches.isEmpty)
+  const Text(
+    "Sin partidos recientes registrados",
+    style: TextStyle(color: Colors.white54, fontSize: 13),
+  )
+else
+  Container(
+    width:
+      MediaQuery.of(context).size.width < 500
+          ? 220
+          : 380,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: Colors.white.withValues(alpha: 0.05),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          "⚽ Últimos 5 partidos",
+          style: TextStyle(
+            color: Colors.white70,
+            fontWeight: FontWeight.bold,
+            fontSize: 13,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...lastMatches.map((match) {
+          final homeName = match["home_team_name"] ?? "";
+          final awayName = match["away_team_name"] ?? "";
+          final homeScore = match["home_score"] ?? 0;
+          final awayScore = match["away_score"] ?? 0;
+
+          final isHome = homeName == team["name"];
+          final opponent = isHome ? awayName : homeName;
+          final teamScore = isHome ? homeScore : awayScore;
+          final opponentScore = isHome ? awayScore : homeScore;
+
+          String resultLetter;
+          Color resultColor;
+
+          if (teamScore > opponentScore) {
+            resultLetter = "V";
+            resultColor = const Color(0xFF2ECC71);
+          } else if (teamScore < opponentScore) {
+            resultLetter = "D";
+            resultColor = const Color(0xFFE74C3C);
+          } else {
+            resultLetter = "E";
+            resultColor = const Color(0xFFF1C40F);
+          }
+
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 22,
+                  height: 22,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: resultColor,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    resultLetter,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    "vs $opponent",
+                    style: const TextStyle(fontSize: 13),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text(
+                  "$teamScore - $opponentScore",
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    ),
+  ),
+
           ],
         ),
-
         actions: [
           TextButton(
             onPressed: () {
@@ -1638,41 +1844,45 @@ void showMatchDetails() {
                   MainAxisAlignment.spaceEvenly,
               children: [
 
-                Column(
-                  children: [
+                Flexible(
+                  flex: 1,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
 
-                    Image.network(
-                      ApiService.getLogo(
+                      Image.network(
+                        ApiService.getLogo(
   widget.match["teams"]["home"]["logo"] ?? "",
   int.tryParse(
     widget.match["teams"]["home"]["id"].toString(),
   ),
 ),
-                      width: MediaQuery.of(context).size.width < 500 ? 36 : 50,
-                      height: MediaQuery.of(context).size.width < 500 ? 36 : 50,
-                    ),
+                        width: MediaQuery.of(context).size.width < 500 ? 36 : 50,
+                        height: MediaQuery.of(context).size.width < 500 ? 36 : 50,
+                      ),
 
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 6),
 
-                    SizedBox(
-  width: 90,
-  child: Text(
-    widget.match["teams"]["home"]["name"],
-    textAlign: TextAlign.center,
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      fontSize: MediaQuery.of(context).size.width < 500 ? 14 : 16,
-      fontWeight: FontWeight.w600,
-    ),
-  ),
-),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Text(
+                          widget.match["teams"]["home"]["name"],
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: MediaQuery.of(context).size.width < 500 ? 14 : 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
 
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 6),
 
-                    const SizedBox.shrink(),
+                      const SizedBox.shrink(),
 
-                  ],
+                    ],
+                  ),
                 ),
 
                 const Text(
@@ -1683,41 +1893,45 @@ void showMatchDetails() {
                   ),
                 ),
 
-                Column(
-                  children: [
+                Flexible(
+                  flex: 1,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
 
-                    Image.network(
+                      Image.network(
  ApiService.getLogo(
   widget.match["teams"]["away"]["logo"] ?? "",
   int.tryParse(
     widget.match["teams"]["away"]["id"].toString(),
   ),
 ),
-                      width: MediaQuery.of(context).size.width < 500 ? 36 : 50,
-                      height: MediaQuery.of(context).size.width < 500 ? 36 : 50,
-                    ),
+                        width: MediaQuery.of(context).size.width < 500 ? 36 : 50,
+                        height: MediaQuery.of(context).size.width < 500 ? 36 : 50,
+                      ),
 
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 6),
 
-                    SizedBox(
-  width: 90,
-  child: Text(
-    widget.match["teams"]["away"]["name"],
-    textAlign: TextAlign.center,
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-    style: TextStyle(
-      fontSize: MediaQuery.of(context).size.width < 500 ? 14 : 16,
-      fontWeight: FontWeight.w600,
-    ),
-  ),
-),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Text(
+                          widget.match["teams"]["away"]["name"],
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: MediaQuery.of(context).size.width < 500 ? 14 : 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
 
-                    const SizedBox(height: 6),
+                      const SizedBox(height: 6),
 
-                    const SizedBox.shrink(),
+                      const SizedBox.shrink(),
 
-                  ],
+                    ],
+                  ),
                 ),
 
               ],
