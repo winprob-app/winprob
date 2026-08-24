@@ -259,18 +259,21 @@ final filteredMatches = apiMatches.where((match) {
     passesFilter = !matchDay.isBefore(dayAfterTomorrow);
   }
 
-  final homeTeam =
+    final homeTeam =
       match["teams"]["home"]["name"].toString().toLowerCase();
 
   final awayTeam =
       match["teams"]["away"]["name"].toString().toLowerCase();
 
+  final leagueName = match["league"]["name"].toString();
+
+  final leagueNameLower = leagueName.toLowerCase();
+
   final passesSearch =
       searchQuery.isEmpty ||
       homeTeam.contains(lowerSearch) ||
-      awayTeam.contains(lowerSearch);
-
-  final leagueName = match["league"]["name"].toString();
+      awayTeam.contains(lowerSearch) ||
+      leagueNameLower.contains(lowerSearch);
 
 final passesLeague =
     selectedLeague == "Todas" ||
@@ -651,7 +654,44 @@ if (showSearch) ...[
 
 const SizedBox(height: 16),
 
-          // 🔥 MATCHES FILTRADOS
+           // 🔥 MATCHES FILTRADOS
+if (filteredMatches.isEmpty)
+  Padding(
+    padding: const EdgeInsets.symmetric(vertical: 50),
+    child: Column(
+      children: [
+        Icon(
+          Icons.search_off,
+          size: 42,
+          color: Colors.white.withValues(alpha: 0.3),
+        ),
+        const SizedBox(height: 14),
+        Text(
+          searchQuery.isNotEmpty
+              ? 'No encontramos nada para "$searchQuery"'
+              : "No hay partidos en esta categoría",
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white70,
+            fontWeight: FontWeight.w600,
+            fontSize: 15,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          searchQuery.isNotEmpty
+              ? "Revisa la ortografía o prueba con otro equipo o liga"
+              : "Prueba con otra pestaña de tiempo",
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.4),
+            fontSize: 12,
+          ),
+        ),
+      ],
+    ),
+  )
+else
          ListView.builder(
   shrinkWrap: true,
   physics: const NeverScrollableScrollPhysics(),
